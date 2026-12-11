@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FireSmart practice yard</title>
+<meta name="claude:search" content="An interactive 3D practice yard for learning wildfire home ignition zone assessments. Orbit or walk around a fictional house and yard, click fuel and structure items, pick each one's zone and the best fix, then get a score, copy the results and see a before-and-after view. Looks like a low-poly game scene with a dark green side panel. Also called a FireSmart assessment trainer or defensible space simulator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sp:#0f2a21;--sp2:#183b2f;--line:#2c5244;--ink:#eef3ea;--mut:#adc2b5;--ac:#ff7a2f;--ok:#52c98f;--warn:#ffb15c;--z0:#e5484d;--z1:#f5a524;--z2:#f2cd3c;--z3:#8fa89b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--sp);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,legend{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.top h1{font-size:clamp(21px,2.6vw,30px)}
+.top p{margin:3px 0 0;color:var(--mut);font-size:13px}
+.prog{flex:none;font-family:"Barlow Condensed",sans-serif;font-size:18px;white-space:nowrap;color:var(--mut)}
+.prog b{color:var(--ac);font-size:30px;margin-right:4px}
+</style>
+<header class="top">
+  <div>
+    <h1>Practice yard 1: walk-around assessment</h1>
+    <p>Fictional property · prototype trainer for home ignition zone assessments</p>
+  </div>
+  <div class="prog"><b id="foundN">0</b>of 14 assessed</div>
+</header>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 370px;min-height:0}
+.stage{position:relative;min-height:0;overflow:hidden;background:#c3d7e2}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;font-family:"Barlow Condensed",sans-serif;font-size:24px;color:var(--sp);background:#c3d7e2}
+.tools{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.tools>*{pointer-events:auto}
+.seg{display:flex;background:rgba(15,42,33,.9);border-radius:11px;padding:3px}
+.seg button,.tog{min-height:44px;padding:6px 13px;border:0;border-radius:9px;background:transparent;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ac);color:#1d0e04}
+.tog{background:rgba(15,42,33,.9)}
+.tog[aria-pressed=true]{background:var(--ink);color:var(--sp)}
+.tog:disabled{color:rgba(238,243,234,.45);cursor:not-allowed}
+.hint{position:absolute;left:10px;bottom:10px;max-width:calc(100% - 200px);background:rgba(15,42,33,.88);padding:6px 11px;border-radius:9px;font-size:13px}
+.dist{position:absolute;right:10px;top:64px;background:var(--ink);color:var(--sp);font:600 19px "Barlow Condensed",sans-serif;padding:6px 12px;border-radius:9px}
+.tip{position:absolute;left:0;top:0;pointer-events:none;background:var(--sp);font-size:13px;padding:3px 9px;border-radius:7px;white-space:nowrap}
+.pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:5px}
+.pad button{border:0;border-radius:11px;background:rgba(15,42,33,.9);font-size:20px;cursor:pointer;touch-action:none;user-select:none}
+.pad button:active{background:var(--ac);color:#1d0e04}
+.pad .f{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .b{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+@media(max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.hint{display:none}.dist{top:auto;bottom:10px;left:10px;right:auto;max-width:calc(100% - 196px);font-size:16px}.top p{display:none}.top{padding:8px 12px}.prog{font-size:15px}.prog b{font-size:22px}}
+</style>
+<main class="app">
+<section class="stage" id="stage" aria-label="3D yard">
+  <canvas id="c"></canvas>
+  <div class="load" id="load">Loading the yard…</div>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="View mode">
+      <button id="mOrbit" aria-pressed="true">Orbit</button>
+      <button id="mWalk" aria-pressed="false">Walk</button>
+    </div>
+    <button class="tog" id="tZones" aria-pressed="false">Zone rings</button>
+    <button class="tog" id="tDist" aria-pressed="false">Distance</button>
+    <button class="tog" id="tAfter" aria-pressed="false" disabled title="Available after you finish">FireSmart'd view</button>
+  </div>
+  <div class="hint" id="hint">Drag to turn · scroll or pinch to zoom · right-drag to pan · click anything you'd note on an assessment</div>
+  <div class="dist" id="distBox" hidden></div>
+  <div class="tip" id="tip" hidden>Click to assess</div>
+  <div class="pad" id="pad" hidden>
+    <button class="f" data-k="f" aria-label="Walk forward">▲</button>
+    <button class="l" data-k="l" aria-label="Turn left">◀</button>
+    <button class="b" data-k="b" aria-label="Walk back">▼</button>
+    <button class="r" data-k="r" aria-label="Turn right">▶</button>
+  </div>
+</section>
+
+<style>
+.panel{overflow:auto;border-left:1px solid var(--line);padding:16px 18px 26px}
+.panel h2{font-size:28px;margin-bottom:8px}
+.panel h3{font-size:19px;margin:18px 0 8px}
+.panel p{margin:0 0 12px;color:var(--mut)}
+.small{font-size:14px}
+.zones{display:grid;gap:7px;margin:4px 0 6px}
+.zones div{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.sw{display:inline-block;width:13px;height:13px;border-radius:4px;flex:none;margin-right:8px;vertical-align:-1px}
+.zones .sw{margin:0}
+.list{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:5px}
+.list button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 11px;background:var(--sp2);border:0;border-radius:9px;text-align:left;cursor:pointer;font-size:15px}
+.list .empty{color:var(--mut);font-size:15px;padding:8px 0}
+.tag{font-size:13px;font-weight:700;white-space:nowrap;padding:2px 8px;border-radius:20px}
+.t2{background:rgba(82,201,143,.2);color:var(--ok)}.t1,.t0{background:rgba(255,177,92,.16);color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.btn{min-height:44px;padding:10px 16px;border-radius:10px;border:0;background:var(--ac);color:#1d0e04;font-weight:700;cursor:pointer}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.back{background:none;border:0;color:var(--mut);padding:8px 0;min-height:44px;cursor:pointer;font-weight:600}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--ac)}
+.link{background:none;border:0;padding:8px 0;min-height:44px;color:var(--ac);font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.link[aria-pressed=true]{color:var(--ink)}
+.foot{font-size:13px;margin-top:10px}
+fieldset{border:0;padding:0;margin:0 0 16px}
+legend{font-size:19px;margin-bottom:8px;padding:0}
+.opt{display:block;width:100%;text-align:left;min-height:44px;padding:9px 12px;margin:0 0 6px;border-radius:9px;border:1px solid var(--line);background:var(--sp2);cursor:pointer;line-height:1.3;font-size:15px}
+.opt[aria-pressed=true]{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok);background:rgba(82,201,143,.13)}
+.opt.wrong{border-color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn);background:rgba(255,177,92,.1)}
+.res p{color:var(--ink)}
+.g{color:var(--ok)}.w{color:var(--warn)}.nf{color:var(--mut)}
+.why{background:var(--sp2);padding:11px 13px;border-radius:10px}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 14px}
+.figs div{background:var(--sp2);border-radius:10px;padding:10px;font-size:14px;color:var(--mut)}
+.figs b{display:block;font:600 34px/1 "Barlow Condensed",sans-serif;color:var(--ac);margin-bottom:4px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0 16px}
+th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600}
+.fld{display:grid;gap:6px;font-size:15px;margin-bottom:8px}
+.fld input,textarea{font-size:16px;min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--sp2)}
+textarea{width:100%;min-height:140px;font-size:14px}
+@media(max-width:760px){.panel{max-height:44dvh;border-left:0;border-top:1px solid var(--line);padding:12px 14px 20px}.panel h2{font-size:24px}}
+</style>
+<aside class="panel" id="panel">
+  <div id="pHome">
+    <h2>Walk the yard and assess it</h2>
+    <p>Find every fuel or structure item you'd note on a home assessment and click it. For each one, pick its zone and the best fix. A few things are already done right: say so when you find them.</p>
+    <div class="zones">
+      <div><span class="sw" style="background:var(--z0)"></span><span><b>Immediate</b> 0–1.5 m, measured from the house and its attached deck</span></div>
+      <div><span class="sw" style="background:var(--z1)"></span><span><b>Intermediate</b> 1.5–10 m</span></div>
+      <div><span class="sw" style="background:var(--z2)"></span><span><b>Extended</b> 10–30 m</span></div>
+    </div>
+    <h3>Assessed so far</h3>
+    <ul class="list" id="list"></ul>
+    <div class="row"><button class="btn" id="finish">Finish and see my score</button></div>
+    <h3>Controls</h3>
+    <p class="small">Orbit: drag to turn, scroll or pinch to zoom, right-drag to pan. Walk: W A S D or arrow keys, drag to look around, hold Shift to jog. Zone rings and Distance help you judge how far things are.</p>
+    <label class="chk"><input type="checkbox" id="hard"> Hard mode: no highlight when hovering</label>
+    <button class="link" id="facil" aria-pressed="false">Facilitator view: mark every item</button>
+    <p class="foot">The property is fictional. Assessment guidance follows FireSmart Canada's Home Ignition Zone principles. Unofficial prototype.</p>
+  </div>
+  <div id="pItem" hidden></div>
+  <div id="pSum" hidden></div>
+</aside>
+</main>
+</div>
+
+<script>
+setTimeout(function(){if(!window.yardReady){var l=document.getElementById('load');if(l)l.textContent='The 3D view could not load. Check your connection, then reload the page.';}},20000);
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const $ = id => document.getElementById(id);
+const stage = $('stage'), canvas = $('c');
+
+/* ---------- seeded random ---------- */
+let seed = 20261211;
+const rand = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const R = (a, b) => a + (b - a) * rand();
+const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/* ---------- footprint: house + attached deck ---------- */
+const BOXES = [[0, 0, 6, 4.5], [-1, 6.25, 3, 1.75]], CAR = [-2, -12.5, 1.05, 2.35], SHED = [12, -9, 1.3, 1.05];
+function sdBox(x, z, b) { const qx = Math.abs(x - b[0]) - b[2], qz = Math.abs(z - b[1]) - b[3]; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0); }
+const distHome = (x, z) => Math.min(sdBox(x, z, BOXES[0]), sdBox(x, z, BOXES[1]));
+
+/* ---------- assessment items ---------- */
+const ZN = ['Immediate (0–1.5 m)', 'Intermediate (1.5–10 m)', 'Extended (10–30 m)', 'Beyond 30 m'];
+const ZC = ['#e5484d', '#f5a524', '#f2cd3c', '#8fa89b'];
+const ON_HOUSE = 'It is on the house itself, which counts with the Immediate zone.';
+const ITEMS = [
+ {id:'woodwall', name:'Firewood against the wall', see:'Split firewood stacked right against the west wall, about 1.2 m high.', zone:0, at:[-6.3,1], mk:[-6.4,2.1,1],
+  acts:['Move it at least 10 m from the house, or into a FireSmart building','Cover it with a tarp to keep embers off','Move it 3 m out from the wall','Leave it: a neat, dry stack is fine'],
+  why:'Wood piled against a house is a classic ember target sitting right on the wall. Move it at least 10 m away, or store it in a FireSmart building. At 3 m it would still be in the Intermediate zone, and a tarp only adds fuel.'},
+ {id:'mulch', name:'Bark mulch and junipers', see:'A bark-mulch bed with three spreading junipers against the front wall, under the windows.', zone:0, at:[3,-4.9], mk:[3,1.5,-5.2],
+  acts:['Replace the mulch with gravel or rock and take out the junipers','Prune the junipers back from the windows','Water the bed more often','Leave it: junipers are fire-resistant'],
+  why:'The Immediate zone should be non-combustible: no plants and no bark mulch. Junipers are resinous and ignite easily, and bark mulch holds embers right at the foundation. Gravel, rock or pavers are the fix.'},
+ {id:'gutter', name:'Needles in the eavestrough', see:'Pine needles and leaves built up in the front eavestrough and along the bottom of the roof.', zone:0, at:null, note:ON_HOUSE, mk:[3,3.5,-5.3],
+  acts:['Clean the eavestroughs and roof edge regularly','Nothing: the eavestrough is metal','Paint the eavestrough with fire-retardant paint','Only worth doing on a cedar-shake roof'],
+  why:'Dry needles in an eavestrough are a ready ember bed at the roof edge. The metal trough does not help: the needles burn and can ignite the fascia and roof edge. Keep them cleaned out through fire season.'},
+ {id:'vent', name:'Unscreened gable vent', see:'A louvred attic vent in the east gable with nothing behind the louvres.', zone:0, at:null, note:ON_HOUSE, mk:[6.5,4.9,0],
+  acts:['Screen it with 3 mm non-combustible metal mesh','Board it over with plywood','Fit a fibreglass insect screen','Nothing: the attic needs airflow'],
+  why:'Embers get into attics through open vents. Metal mesh of 3 mm or finer keeps embers out and still lets the attic breathe. Plywood blocks ventilation and burns, and fibreglass screen melts.'},
+ {id:'underdeck', name:'Storage under the deck', see:'Scrap lumber, cardboard boxes and a gas can stored under the back deck.', zone:0, at:null, note:'The deck is attached, so the space under it counts as part of the house.', mk:[-1,2.1,6.4],
+  acts:['Clear it out, keep it clear, and screen the underside with 3 mm metal mesh','Cover it all with a tarp','Move only the gas can','Leave it: the deck shelters it from embers'],
+  why:'Attached decks are part of the home, so the space under them is in the Immediate zone. Embers drift under decks and land in whatever is stored there. Clean it out, and skirt the underside with 3 mm metal mesh or solid non-combustible material.'},
+ {id:'fence', name:'Wooden fence tied to the house', see:'A wooden privacy fence that runs right up to the east wall.', zone:0, at:[6.2,-2], mk:[7,2.5,-2],
+  acts:['Replace the section within 1.5 m of the house with metal or masonry','Coat it with fire-retardant stain','Nothing: fences are not part of the house','Take out the whole fence'],
+  why:'A wooden fence attached to the house acts like a wick, carrying fire straight to the wall. A non-combustible section where it meets the house breaks that path, and the rest of the fence can stay.'},
+ {id:'spruce', name:'Spruce near the front corner', see:'A full spruce off the front corner of the house, branches right down to the ground.', zone:1, at:[-11,-6], mk:[-11,10.6,-6],
+  acts:['Remove it, or at least prune branches to 2 m and keep 3 m between crowns','Prune just the lowest branches, up to 0.5 m','Nothing: it is healthy and green','Water it more in spring'],
+  why:'Conifers are highly flammable, and FireSmart advises keeping them out of the first 10 m. If it stays, remove branches up to 2 m so surface fire cannot climb into the crown, and keep crowns at least 3 m apart.'},
+ {id:'grass', name:'Long dry grass', see:'Knee-high cured grass along the west side of the yard.', zone:1, at:[-9,4], mk:[-11.5,1.8,4],
+  acts:['Mow it to 10 cm or less and keep it green','Rake it into a pile beside the house','Mow it to about 30 cm','Leave it: grass fires burn out quickly'],
+  why:'Tall cured grass carries fire quickly and right up to the house. Keep grass in the Intermediate zone mowed to 10 cm or less, and watered where you can.'},
+ {id:'slash', name:'Brush pile', see:'A pile of cut branches and brush off the back corner of the house.', zone:1, at:[8.6,8.4], mk:[9.5,2.4,9],
+  acts:['Get rid of it: chip it or haul it away','Move it into the treeline','Cover it with a tarp','Leave it to rot down'],
+  why:'A brush pile is concentrated dry fuel. Within 10 m it can throw heat and embers at the house. Chip it or haul it away. Dragging it into the trees only adds surface fuel to the stand.'},
+ {id:'shed', name:'Wooden shed', see:'A small wooden shed with needles on its roof and long grass around its walls.', zone:1, at:[10.75,-7.9], mk:[12,3.7,-9],
+  acts:['Put a gravel pad under it and 1.5 m around it, and keep its roof clear','Nothing: it is not the house','Paint it a light colour','Plant shrubs around it to catch embers'],
+  why:'A shed that catches fire close to the house becomes a heat source right beside it. FireSmart guidance is a non-combustible gravel pad under sheds and 1.5 m around them, with roofs and surroundings kept clear.'},
+ {id:'aspen', name:'Aspen and birch clump', see:'A clump of trembling aspen and white birch in the front yard.', zone:1, at:[-7,-12.3], mk:[-7,10,-13],
+  acts:['No change: deciduous trees are a FireSmart choice; just clear dead material','Remove them: no trees within 10 m','Prune every branch up to 4 m','Replace them with spruce for year-round shade'],
+  why:'Aspen and birch hold far more moisture than conifers and burn much less readily. They are among the best trees to have near a house. Keep them, and clear dead branches and leaf litter.'},
+ {id:'woodok', name:'Firewood pile out back', see:'A second firewood pile out past the west lawn.', zone:2, at:[-20.8,3], mk:[-21,2.2,3],
+  acts:['No change: it is far enough away; keep the ground around it clear','Move it closer to the house so it is handy','Stack it under the spruce for shade','Cover it with a tarp'],
+  why:'This is where firewood belongs: at least 10 m from the home. Keep grass and debris cleared around it. Stacking it under conifers would add fuel to the stand.'},
+ {id:'stand', name:'Dense spruce and fir stand', see:'A thick stand of spruce and balsam fir behind the house, crowns touching and branches down to the ground.', zone:2, at:[0,19.6], mk:[0,13,24],
+  acts:['Thin to 3 m between crowns, prune branches to 2 m, and clean up surface debris','Clear-cut everything out to 30 m','Nothing: the Extended zone does not matter','Plant more trees to fill the gaps'],
+  why:'The Extended zone is about lowering fire intensity, not removing every tree. Thinning so crowns are about 3 m apart and pruning to 2 m keeps a crown fire from running toward the house, because low branches let surface fire climb into the canopy.'},
+ {id:'downed', name:'Fallen dead trees', see:'Dead spruce lying on the forest floor with dry branches still attached.', zone:2, at:[7,21.5], mk:[7.6,2,22.6],
+  acts:['Remove dead and downed wood from the stand','Leave it: it is too far away to matter','Drag it beside the house for firewood','Lean the logs up against standing trees'],
+  why:'Dead, downed wood is surface fuel that raises fire intensity and helps fire climb into the crowns. Clear it out of the Extended zone as part of thinning and pruning.'}
+];
+const byId = {};
+for (const it of ITEMS) {
+  byId[it.id] = it; it.mats = new Set(); it.fix = () => {};
+  const o = [0, 1, 2, 3];
+  for (let i = 3; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+  it.order = o;
+}
+
+/* ---------- renderer, scene, lights ---------- */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+catch (e) { $('load').textContent = 'This browser cannot show the 3D view (WebGL is turned off).'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const SKY = 0xc3d7e2;
+scene.background = new THREE.Color(SKY);
+scene.fog = new THREE.Fog(SKY, 60, 210);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 500);
+scene.add(new THREE.HemisphereLight(0xeaf2f6, 0x55623a, 1.6));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+sun.position.set(36, 50, -18); sun.target.position.set(0, 0, 5);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 44, bottom: -44, near: 5, far: 160 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+
+/* ---------- helpers ---------- */
+const Lm = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
+const UP = new THREE.Vector3(0, 1, 0);
+const occ = [], pick = [];
+function mesh(g, m, x, y, z, par) { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; (par || scene).add(o); return o; }
+const box = (w, h, d, m, x, y, z, par) => mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z, par);
+const proxyM = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function proxy(id, w, h, d, x, y, z) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), proxyM); o.position.set(x, y, z); o.userData.item = id; scene.add(o); pick.push(o); return o; }
+function reg(id, ...objs) {
+  for (const ob of objs) ob.traverse(o => { if (o.isMesh) { o.userData.item = id; pick.push(o); if (o.material !== proxyM) byId[id].mats.add(o.material); } });
+}
+const fixes = [];
+function canvasTex(w, h, draw, rx, ry) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); return t; }
+const meshTex = canvasTex(64, 64, x => { x.fillStyle = '#7f888d'; x.fillRect(0, 0, 64, 64); x.strokeStyle = '#c9d0d4'; x.lineWidth = 2; for (let i = 0; i <= 64; i += 8) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 64); x.moveTo(0, i); x.lineTo(64, i); x.stroke(); } }, 4, 4);
+
+/* instanced helpers */
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), E = new THREE.Euler();
+function inst(geo, mat, list, par, shadow = true) {
+  const im = new THREE.InstancedMesh(geo, mat, list.length);
+  list.forEach((o, i) => {
+    E.set(o.rx || 0, o.ry || 0, o.rz || 0, 'YXZ'); Q.setFromEuler(E);
+    P.set(o.x, o.y, o.z); S.set(o.sx || 1, o.sy || 1, o.sz || 1);
+    M4.compose(P, Q, S); im.setMatrixAt(i, M4);
+    C.setHex(o.c); im.setColorAt(i, C);
+  });
+  im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere();
+  (par || scene).add(im); return im;
+}
+const hsl = (h, s, l) => new THREE.Color().setHSL(h, s, l).getHex();
+
+/* conifers: merged low-poly tiers + trunk */
+const unitFoliage = mergeGeometries([0, 1, 2, 3].map(k => { const g = new THREE.ConeGeometry(1 - 0.2 * k, 0.42, 8, 1); g.translate(0, 0.21 + 0.19 * k, 0); return g; }));
+const unitTrunk = new THREE.CylinderGeometry(0.55, 1, 1, 6); unitTrunk.translate(0, 0.5, 0);
+const GREENS = [0x2f5434, 0x36603b, 0x2b4c31, 0x3d6842, 0x325a3a, 0x29462e];
+function conifers(list, fMat, tMat) {
+  const g = new THREE.Group(); scene.add(g);
+  const f = inst(unitFoliage, fMat, list.map(o => ({ x: o.x, y: o.base, z: o.z, ry: R(0, 6.28), sx: o.r, sy: o.h - o.base, sz: o.r, c: o.col })), g);
+  const t = inst(unitTrunk, tMat, list.map(o => ({ x: o.x, y: 0, z: o.z, sx: o.tr || 0.17, sy: o.h * 0.9, sz: o.tr || 0.17, c: 0xffffff })), g);
+  return { g, f, t };
+}
+
+/* ---------- ground ---------- */
+{
+  const G = 2048, SP = 160, OZ = 2;
+  const c = document.createElement('canvas'); c.width = c.height = G;
+  const cx = c.getContext('2d'), im = cx.createImageData(G, G), d = im.data;
+  for (let j = 0; j < G; j++) {
+    const z = OZ - SP / 2 + (j + 0.5) * SP / G;
+    for (let i = 0; i < G; i++) {
+      const x = -SP / 2 + (i + 0.5) * SP / G;
+      const t = sm(20, 34, distHome(x, z));
+      let r = 112 + (70 - 112) * t, g = 148 + (78 - 148) * t, b = 64 + (46 - 64) * t;
+      const n = (rand() - 0.5) * 16 + Math.sin(x * 0.9 + z * 0.4) * Math.sin(z * 0.7 - x * 0.3) * 7;
+      if (x > -15.5 && x < -8 && z > -1.5 && z < 10.5) { r += 12; g += 5; }
+      if ((x > -3.8 && x < -0.2 && z < -4.4 && z > -46) || (z < -43 && z > -49)) { r = 158; g = 150; b = 134; }
+      const k = (j * G + i) * 4; d[k] = r + n; d[k + 1] = g + n; d[k + 2] = b + n * 0.6; d[k + 3] = 255;
+    }
+  }
+  cx.putImageData(im, 0, 0);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const pg = new THREE.PlaneGeometry(SP, SP); pg.rotateX(-Math.PI / 2);
+  const gm = new THREE.Mesh(pg, Lm(0xffffff, { map: tex })); gm.position.set(0, 0, OZ); gm.receiveShadow = true; scene.add(gm);
+  const og = new THREE.PlaneGeometry(900, 900); og.rotateX(-Math.PI / 2);
+  const outer = new THREE.Mesh(og, Lm(0x464e2e)); outer.position.y = -0.05; scene.add(outer);
+}
+
+/* ---------- house ---------- */
+const sid = Lm(0xd6cab0), sidD = Lm(0xd6cab0, { side: THREE.DoubleSide }), trimM = Lm(0xf2eee4), roofM = Lm(0x45474d), glassM = Lm(0x2c4452), doorM = Lm(0x7b3a28), fndM = Lm(0x8f8a80), metalM = Lm(0xb8bdc1);
+const house = new THREE.Group(); scene.add(house);
+occ.push(box(12, 2.8, 9, sid, 0, 1.4, 0, house));
+box(12.12, 0.4, 9.12, fndM, 0, 0.2, 0, house);
+const slope = 2.2 / 4.5, run = 5.1, ridgeY = 5.0, eaveY = ridgeY - run * slope, sl = Math.hypot(run, run * slope), ang = Math.atan(slope);
+const slabs = [-1, 1].map(s => { const r = box(13.2, 0.16, sl, roofM, 0, (ridgeY + eaveY) / 2, s * run / 2, house); r.rotation.x = s * ang; occ.push(r); return r; });
+box(13.3, 0.18, 0.32, roofM, 0, ridgeY + 0.07, 0, house);
+for (const x of [-6, 6]) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([x, 2.8, -4.5, x, 2.8, 4.5, x, ridgeY, 0], 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, sidD); m.castShadow = m.receiveShadow = true; house.add(m); occ.push(m);
+}
+function win(face, u, y, w, h, m) {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.06), trimM));
+  const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), m || glassM); p.position.z = 0.01; g.add(p);
+  if (face === 'f') { g.position.set(u, y, -4.52); g.rotation.y = Math.PI; }
+  else if (face === 'b') g.position.set(u, y, 4.52);
+  else if (face === 'e') { g.position.set(6.02, y, u); g.rotation.y = Math.PI / 2; }
+  else { g.position.set(-6.02, y, u); g.rotation.y = -Math.PI / 2; }
+  house.add(g);
+}
+win('f', -4.4, 1.65, 1.3, 1.1); win('f', 2.0, 1.65, 1.2, 1.1); win('f', 4.1, 1.65, 1.2, 1.1); win('f', -2, 1.45, 1.0, 2.1, doorM);
+win('b', -1, 1.75, 1.8, 2.0); win('b', 3.8, 1.65, 1.3, 1.1); win('e', 1.6, 1.65, 1.3, 1.1); win('w', -2.7, 1.65, 1.2, 1.1);
+box(1.6, 0.2, 0.8, fndM, -2, 0.1, -4.95, house);
+occ.push(box(13.2, 0.12, 0.15, metalM, 0, eaveY - 0.06, run + 0.05, house));
+
+/* item: needles in the eavestrough */
+{
+  const m = Lm(0xffffff);
+  const gutter = box(13.2, 0.12, 0.15, Lm(0xb8bdc1), 0, eaveY - 0.06, -(run + 0.05), house);
+  const nd = new THREE.BoxGeometry(0.16, 0.05, 0.1);
+  const roofN = inst(nd, m, Array.from({ length: 70 }, () => ({ x: R(-0.8, 6.4), y: 0.105, z: R(-sl / 2 + 0.05, -sl / 2 + 1.2), ry: R(0, 3.14), c: hsl(0.07, 0.5, R(0.22, 0.38)) })), slabs[0], false);
+  const gutN = inst(nd, m, Array.from({ length: 80 }, () => ({ x: R(-1.2, 6.5), y: eaveY + R(0, 0.05), z: -(run + 0.05) + R(-0.06, 0.06), ry: R(0, 3.14), c: hsl(0.07, 0.5, R(0.22, 0.38)) })), house, false);
+  reg('gutter', gutter, roofN, gutN);
+  byId.gutter.fix = on => { roofN.visible = gutN.visible = !on; };
+}
+
+/* item: unscreened gable vent */
+{
+  const vm = Lm(0x16191b), slm = Lm(0xcfc8b6), scm = Lm(0xffffff, { map: meshTex });
+  const vent = box(0.06, 0.55, 0.85, vm, 6.03, 3.85, 0, house);
+  const slats = new THREE.Group(); house.add(slats);
+  for (let k = 0; k < 4; k++) box(0.1, 0.045, 0.85, slm, 6.07, 3.64 + k * 0.135, 0, slats);
+  const screen = box(0.07, 0.55, 0.85, scm, 6.035, 3.85, 0, house); screen.visible = false;
+  proxy('vent', 0.4, 1.0, 1.4, 6.1, 3.85, 0);
+  reg('vent', vent, slats, screen);
+  byId.vent.fix = on => { vent.visible = slats.visible = !on; screen.visible = on; };
+}
+
+/* item: bark mulch and junipers */
+{
+  const mm = Lm(0x6b3a22), jm = Lm(0x3f5f45, { flatShading: true });
+  const bed = box(4, 0.08, 1.3, mm, 3, 0.04, -5.15);
+  const jun = new THREE.Group(); scene.add(jun);
+  [[1.8, -5.1], [3.1, -5.2], [4.3, -5.05]].forEach(([x, z]) => { const s = mesh(new THREE.IcosahedronGeometry(0.62, 1), jm, x, 0.32, z, jun); s.scale.set(1.15, 0.6, 0.9); });
+  reg('mulch', bed, jun);
+  byId.mulch.fix = on => { mm.color.setHex(on ? 0xa9a397 : 0x6b3a22); jun.visible = !on; };
+}
+
+/* item: firewood against the wall, and the well-placed pile */
+function woodpile(cx, cz, len, h, dep, mat) {
+  const r = 0.075, rows = Math.floor(h / (r * 1.75)), cols = Math.floor(len / (r * 2.05)) - 1, list = [];
+  for (let y = 0; y < rows; y++) for (let k = 0; k < cols; k++)
+    list.push({ x: cx + R(-0.04, 0.04), y: r + y * r * 1.75, z: cz - len / 2 + r + k * r * 2.05 + (y % 2) * r, rz: Math.PI / 2, c: hsl(R(0.06, 0.09), 0.42, R(0.3, 0.44)) });
+  const g = new THREE.CylinderGeometry(r, r, dep, 7);
+  return inst(g, mat, list);
+}
+{
+  const ww = woodpile(-6.34, 1.0, 3.0, 1.2, 0.45, Lm(0xffffff));
+  reg('woodwall', ww);
+  byId.woodwall.fix = on => { ww.visible = !on; };
+  const ok = woodpile(-21, 3, 3.2, 1.1, 0.5, Lm(0xffffff));
+  reg('woodok', ok);
+}
+
+/* deck + item: storage under the deck */
+{
+  const dm = Lm(0x9b7653), dd = Lm(0x7f5f43);
+  const deck = new THREE.Group(); scene.add(deck);
+  occ.push(box(6, 0.1, 3.5, dm, -1, 0.7, 6.25, deck));
+  for (const [x, z] of [[-3.9, 4.65], [-3.9, 7.85], [1.9, 7.85], [1.9, 4.65], [-1, 7.85]]) box(0.14, 0.65, 0.14, dd, x, 0.33, z, deck);
+  for (const [cx, cz, len, ax] of [[-1.9, 7.95, 4.2, 0], [1.6, 7.95, 0.8, 0], [-3.95, 6.25, 3.5, 1], [1.95, 6.25, 3.5, 1]]) box(ax ? 0.08 : len, 0.08, ax ? len : 0.08, dd, cx, 1.62, cz, deck);
+  const bal = [];
+  for (let x = -3.9; x <= 0.2; x += 0.35) bal.push({ x, y: 1.19, z: 7.95, c: 0x7f5f43 });
+  for (let x = 1.25; x <= 1.95; x += 0.35) bal.push({ x, y: 1.19, z: 7.95, c: 0x7f5f43 });
+  for (let z = 4.7; z <= 7.95; z += 0.35) { bal.push({ x: -3.95, y: 1.19, z, c: 0x7f5f43 }); bal.push({ x: 1.95, y: 1.19, z, c: 0x7f5f43 }); }
+  inst(new THREE.BoxGeometry(0.05, 0.86, 0.05), Lm(0xffffff), bal, deck);
+  [[0.52, 8.2], [0.29, 8.5], [0.07, 8.8]].forEach(([y, z]) => box(1.0, 0.08, 0.3, dm, 0.7, y, z, deck));
+
+  const lm = Lm(0xa88a62), cm = Lm(0xb98d58), gm = Lm(0xc0392b), sk = Lm(0xffffff, { map: meshTex });
+  const clutter = new THREE.Group(); scene.add(clutter);
+  for (let k = 0; k < 8; k++) { const b = box(2.4, 0.05, 0.14, lm, -2.6 + R(-0.12, 0.12), 0.03 + (k > 3 ? 0.055 : 0), 5.3 + (k % 4) * 0.17 + (k > 3 ? 0.08 : 0), clutter); b.rotation.y = R(-0.06, 0.06); }
+  box(0.5, 0.4, 0.45, cm, 0.4, 0.2, 7.0, clutter);
+  box(0.45, 0.35, 0.5, cm, 1.05, 0.18, 6.2, clutter).rotation.y = 0.35;
+  box(0.4, 0.3, 0.4, cm, 0.35, 0.15, 5.5, clutter).rotation.y = -0.2;
+  box(0.32, 0.34, 0.2, gm, -0.7, 0.17, 5.25, clutter);
+  const skirt = new THREE.Group(); scene.add(skirt); skirt.visible = false;
+  box(6, 0.62, 0.03, sk, -1, 0.33, 7.98, skirt); box(0.03, 0.62, 3.45, sk, -3.98, 0.33, 6.25, skirt); box(0.03, 0.62, 3.45, sk, 1.98, 0.33, 6.25, skirt);
+  proxy('underdeck', 5.7, 0.62, 3.25, -1, 0.32, 6.25);
+  reg('underdeck', clutter, skirt);
+  byId.underdeck.fix = on => { clutter.visible = !on; skirt.visible = on; };
+}
+
+/* item: wooden fence tied to the house */
+{
+  const slat = x => { x.fillStyle = '#9a7650'; x.fillRect(0, 0, 32, 64); x.fillStyle = '#6e5236'; x.fillRect(27, 0, 5, 64); x.fillStyle = 'rgba(0,0,0,.08)'; x.fillRect(0, 0, 32, 6); };
+  const fence = new THREE.Group(); scene.add(fence);
+  function panel(ax, az, bx, bz, mat) { const l = Math.hypot(bx - ax, bz - az); const m = box(l, 1.6, 0.05, mat, (ax + bx) / 2, 0.95, (az + bz) / 2, fence); m.rotation.y = -Math.atan2(bz - az, bx - ax); return m; }
+  const wood = l => Lm(0xffffff, { map: canvasTex(32, 64, slat, l / 0.16, 1) });
+  const near = panel(6.03, -2, 7.5, -2, wood(1.47));
+  const metal = panel(6.03, -2, 7.5, -2, Lm(0x9ca3a8)); metal.visible = false;
+  panel(7.5, -2, 18, -2, wood(10.5)); panel(18, -2, 18, -15, wood(13));
+  const pm = Lm(0x6e5236);
+  for (const [x, z] of [[7.5, -2], [9.9, -2], [12.3, -2], [14.7, -2], [17.1, -2], [18, -2], [18, -4.4], [18, -6.8], [18, -9.2], [18, -11.6], [18, -14], [18, -15]]) box(0.1, 1.9, 0.1, pm, x, 0.95, z, fence);
+  reg('fence', fence);
+  byId.fence.fix = on => { near.visible = !on; metal.visible = on; };
+}
+
+/* item: spruce near the front corner */
+{
+  const f = Lm(0xffffff, { flatShading: true }), t = Lm(0x5a4330);
+  const tree = conifers([{ x: -11, z: -6, h: 10, r: 2.4, base: 0.05, col: 0x355c3a, tr: 0.22 }], f, t);
+  const stump = mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.3, 8), Lm(0x8a6a48), -11, 0.15, -6); stump.visible = false;
+  reg('spruce', tree.g, stump);
+  byId.spruce.fix = on => { tree.g.visible = !on; stump.visible = on; };
+}
+
+/* item: long dry grass */
+const blade = new THREE.ConeGeometry(0.035, 0.75, 3); blade.translate(0, 0.375, 0);
+function grassField(n, x0, x1, z0, z1, skip, mat) {
+  const list = [];
+  while (list.length < n) { const x = R(x0, x1), z = R(z0, z1); if (skip && skip(x, z)) continue; list.push({ x, y: 0, z, rx: R(-0.3, 0.3), ry: R(0, 6.28), rz: R(-0.3, 0.3), sy: R(0.7, 1.3), c: hsl(R(0.11, 0.14), R(0.32, 0.48), R(0.5, 0.62)) }); }
+  return inst(blade, mat, list, scene, false);
+}
+{
+  const g = grassField(1400, -15, -8.5, -1, 10, null, Lm(0xffffff));
+  proxy('grass', 6.5, 0.8, 11, -11.75, 0.4, 4.5);
+  reg('grass', g);
+  byId.grass.fix = on => { g.visible = !on; };
+}
+
+/* item: brush pile */
+{
+  const bm = Lm(0xffffff), dm = Lm(0x9a5f2e, { flatShading: true });
+  const pile = new THREE.Group(); scene.add(pile);
+  const br = []; for (let i = 0; i < 70; i++) { const rad = 1.6 * Math.sqrt(rand()), th = R(0, 6.28), r = R(0.03, 0.08); br.push({ x: 9.5 + rad * Math.cos(th), y: R(0.08, Math.max(0.1, 1.2 * (1 - rad / 1.8))), z: 9 + rad * Math.sin(th), rx: Math.PI / 2 + R(-0.45, 0.45), ry: R(0, 6.28), sx: r, sy: R(1, 2.6), sz: r, c: hsl(0.08, 0.2, R(0.3, 0.44)) }); }
+  inst(new THREE.CylinderGeometry(1, 1, 1, 5), bm, br, pile);
+  const dn = []; for (let i = 0; i < 14; i++) { const rad = 1.3 * Math.sqrt(rand()), th = R(0, 6.28); dn.push({ x: 9.5 + rad * Math.cos(th), y: R(0.3, 0.9), z: 9 + rad * Math.sin(th), rx: R(-1.4, 1.4), ry: R(0, 6.28), c: 0xffffff }); }
+  inst(new THREE.ConeGeometry(0.35, 0.9, 5), dm, dn, pile);
+  proxy('slash', 3.6, 1.4, 3.6, 9.5, 0.7, 9);
+  reg('slash', pile);
+  byId.slash.fix = on => { pile.visible = !on; };
+}
+
+/* item: wooden shed */
+{
+  const shed = new THREE.Group(); scene.add(shed);
+  box(2.5, 2.0, 2.0, Lm(0x8a6440), 12, 1.0, -9, shed);
+  box(0.9, 1.7, 0.05, Lm(0x6b4b30), 12, 0.85, -10.03, shed);
+  const roof = box(2.9, 0.1, 2.5, Lm(0x5e5a55), 12, 2.12, -9, shed); roof.rotation.x = -0.2;
+  const rn = inst(new THREE.BoxGeometry(0.16, 0.05, 0.1), Lm(0xffffff), Array.from({ length: 45 }, () => ({ x: R(-1.3, 1.3), y: 0.07, z: R(-1.15, 1.15), ry: R(0, 3.14), c: hsl(0.07, 0.5, R(0.22, 0.38)) })), roof, false);
+  const gr = grassField(380, 9.6, 14.4, -11.4, -6.6, (x, z) => Math.abs(x - 12) < 1.4 && Math.abs(z + 9) < 1.15, Lm(0xffffff));
+  const pad = box(5.4, 0.04, 5, Lm(0xa59f92), 12, 0.02, -9); pad.visible = false;
+  reg('shed', shed, gr, pad);
+  byId.shed.fix = on => { rn.visible = gr.visible = !on; pad.visible = on; };
+}
+
+/* item: aspen and birch clump */
+{
+  const asp = new THREE.Group(); scene.add(asp);
+  const bm = Lm(0xe6e2d8), am = Lm(0xc5cab3), l1 = Lm(0x8fb352, { flatShading: true }), l2 = Lm(0x7ea446, { flatShading: true });
+  [[-7, -13], [-8.3, -12.2], [-6.1, -14.1], [-7.9, -14.6], [-5.9, -12.6]].forEach(([x, z], k) => {
+    const h = R(6.5, 8.8);
+    mesh(new THREE.CylinderGeometry(0.11, 0.16, h, 7), k < 2 ? bm : am, x, h / 2, z, asp);
+    for (let c = 0; c < 3; c++) mesh(new THREE.IcosahedronGeometry(R(0.9, 1.35), 0), c % 2 ? l1 : l2, x + R(-0.6, 0.6), h * R(0.62, 0.95), z + R(-0.6, 0.6), asp).scale.y = R(1.1, 1.4);
+  });
+  reg('aspen', asp);
+}
+
+/* item: dense stand, thinned version for the after view */
+{
+  const f = Lm(0xffffff, { flatShading: true }), t = Lm(0x5a4330);
+  const full = [], kept = [];
+  for (let c = 0; c < 11; c++) for (let r = 0; r < 6; r++) {
+    const x = -13 + c * 2.6 + R(-0.45, 0.45), z = 20 + r * 2.6 + R(-0.45, 0.45);
+    if (Math.hypot(x - 7.5, z - 22.5) < 2.4) continue;
+    const h = R(10, 15), col = GREENS[Math.floor(rand() * GREENS.length)];
+    full.push({ x, z, h, r: R(1.5, 1.9), base: R(0.05, 0.3), col });
+    if (c % 2 === 0 && r % 2 === 0) kept.push({ x, z, h, r: R(0.95, 1.1), base: 2.0, col });
+  }
+  const a = conifers(full, f, t), b = conifers(kept, f, t); b.g.visible = false;
+  reg('stand', a.g, b.g);
+  byId.stand.fix = on => { a.g.visible = !on; b.g.visible = on; };
+}
+
+/* item: fallen dead trees */
+{
+  const lm = Lm(0x7c6c5a), bm = Lm(0x6a5a49);
+  const down = new THREE.Group(); scene.add(down);
+  [[7.5, 22.5, 0.4, 7], [6.2, 21.6, 1.3, 6], [9, 23.8, 2.2, 5.5]].forEach(([x, z, yaw, len]) => {
+    const g = new THREE.Group(); g.position.set(x, 0.18, z); g.rotation.y = yaw; down.add(g);
+    mesh(new THREE.CylinderGeometry(0.15, 0.2, len, 7), lm, 0, 0, 0, g).rotation.z = Math.PI / 2;
+    for (let k = 0; k < 7; k++) mesh(new THREE.CylinderGeometry(0.025, 0.05, R(0.6, 1.3), 4), bm, R(-len / 2 + 0.4, len / 2 - 0.4), R(0.1, 0.3), R(-0.2, 0.2), g).rotation.set(R(-1.2, 1.2), 0, R(-0.6, 0.6));
+  });
+  proxy('downed', 6, 0.6, 3.6, 7.6, 0.3, 22.6);
+  reg('downed', down);
+  byId.downed.fix = on => { down.visible = !on; };
+}
+
+/* scenery: car, background forest */
+{
+  const car = new THREE.Group(); car.position.set(-2, 0, -12.5); scene.add(car);
+  const cm = Lm(0x2f5d8a);
+  occ.push(box(1.9, 0.75, 4.5, cm, 0, 0.62, 0, car), box(1.7, 0.62, 2.3, cm, 0, 1.3, -0.2, car));
+  box(1.72, 0.42, 1.9, glassM, 0, 1.33, -0.2, car);
+  for (const [x, z] of [[-0.86, 1.45], [0.86, 1.45], [-0.86, -1.45], [0.86, -1.45]]) mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 12), Lm(0x1f2224), x, 0.34, z, car).rotation.z = Math.PI / 2;
+  const bg = []; let tries = 0;
+  while (bg.length < 1500 && tries++ < 30000) {
+    const x = R(-120, 120), z = R(-115, 125);
+    if (distHome(x, z) < 33) continue;
+    if (z > -51 && z < -40) continue;
+    if (x > -6 && x < 2.5 && z < -4 && z > -51) continue;
+    const h = R(9, 17);
+    bg.push({ x, z, h, r: R(1.8, 2.8), base: R(0.2, 1.4), col: GREENS[Math.floor(rand() * GREENS.length)], tr: R(0.15, 0.22) });
+  }
+  const forest = conifers(bg, Lm(0xffffff, { flatShading: true }), Lm(0x5a4330));
+  occ.push(forest.f, forest.t);
+}
+
+/* ---------- zone rings ---------- */
+const zones = new THREE.Group(); zones.visible = false; scene.add(zones);
+{
+  const zg = new THREE.PlaneGeometry(92, 92); zg.rotateX(-Math.PI / 2);
+  const zm = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 vP; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec2 vP;
+      float sdB(vec2 p, vec2 c, vec2 h){ vec2 q = abs(p - c) - h; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
+      void main(){
+        float d = min(sdB(vP, vec2(0.0, 0.0), vec2(6.0, 4.5)), sdB(vP, vec2(-1.0, 6.25), vec2(3.0, 1.75)));
+        if (d < 0.0) discard;
+        float w = fwidth(d) * 1.2 + 0.05;
+        float line = max(max(1.0 - smoothstep(0.0, w, abs(d - 1.5)), 1.0 - smoothstep(0.0, w, abs(d - 10.0))), 1.0 - smoothstep(0.0, w, abs(d - 30.0)));
+        vec3 col = vec3(0.0); float a = 0.0;
+        if (d < 1.5) { col = vec3(0.90, 0.28, 0.30); a = 0.42; }
+        else if (d < 10.0) { col = vec3(0.96, 0.65, 0.14); a = 0.28; }
+        else if (d < 30.0) { col = vec3(0.95, 0.80, 0.24); a = 0.2; }
+        if (a == 0.0 && line < 0.01) discard;
+        gl_FragColor = vec4(mix(col, vec3(1.0), line), max(a, line * 0.95));
+      }`
+  });
+  const zp = new THREE.Mesh(zg, zm); zp.position.set(0, 0.06, 2); zp.renderOrder = 2; zones.add(zp);
+  const lab = (txt, x, z) => {
+    const t = canvasTex(256, 96, c => { c.fillStyle = 'rgba(15,42,33,.92)'; c.beginPath(); if (c.roundRect) c.roundRect(4, 4, 248, 88, 22); else c.rect(4, 4, 248, 88); c.fill(); c.fillStyle = '#fff'; c.font = '600 54px "Barlow Condensed", Barlow, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 128, 52); });
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+    s.scale.set(2.3, 0.86, 1); s.position.set(x, 0.9, z); s.renderOrder = 6; zones.add(s);
+  };
+  lab('1.5 m', 4.6, -6.0); lab('10 m', 4.6, -14.5); lab('30 m', 4.6, -34.5);
+}
+
+/* ---------- markers ---------- */
+function badgeTex(kind) {
+  return canvasTex(128, 128, x => {
+    x.fillStyle = { ok: '#2f9e64', part: '#e08a1e', find: '#ff7a2f' }[kind];
+    x.beginPath(); x.arc(64, 64, 54, 0, 7); x.fill(); x.lineWidth = 8; x.strokeStyle = '#fff'; x.stroke();
+    x.lineWidth = 13; x.lineCap = x.lineJoin = 'round'; x.beginPath();
+    if (kind === 'ok') { x.moveTo(38, 66); x.lineTo(56, 84); x.lineTo(90, 46); x.stroke(); }
+    else if (kind === 'part') { x.moveTo(64, 34); x.lineTo(64, 70); x.stroke(); x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 92, 8, 0, 7); x.fill(); }
+    else { x.moveTo(46, 50); x.quadraticCurveTo(46, 32, 64, 32); x.quadraticCurveTo(84, 32, 84, 50); x.quadraticCurveTo(84, 62, 64, 68); x.lineTo(64, 76); x.stroke(); x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 96, 8, 0, 7); x.fill(); }
+  });
+}
+const BM = {}; for (const k of ['ok', 'part', 'find']) BM[k] = new THREE.SpriteMaterial({ map: badgeTex(k), depthTest: false, transparent: true });
+const markers = {};
+function setMarker(id, kind) {
+  let s = markers[id];
+  if (!kind) { if (s) s.visible = false; return; }
+  if (!s) { const it = byId[id]; s = markers[id] = new THREE.Sprite(BM[kind]); s.position.set(...it.mk); s.renderOrder = 7; scene.add(s); }
+  s.material = BM[kind]; s.visible = true; s.userData.kind = kind;
+}
+
+/* ---------- camera + controls ---------- */
+const controls = new OrbitControls(camera, canvas);
+camera.position.set(-9, 25, -35); controls.target.set(0, 0.5, 3);
+controls.enableDamping = true; controls.maxPolarAngle = 1.48; controls.minDistance = 4; controls.maxDistance = 110;
+controls.update();
+let mode = 'orbit', yaw = 0, pitch = 0, orbitSave = null;
+const keys = {}, padS = {};
+function setMode(m) {
+  if (m === mode) return;
+  mode = m;
+  $('mOrbit').setAttribute('aria-pressed', m === 'orbit'); $('mWalk').setAttribute('aria-pressed', m === 'walk');
+  if (m === 'walk') {
+    orbitSave = { p: camera.position.clone(), t: controls.target.clone() };
+    controls.enabled = false;
+    camera.position.set(4, 1.7, -19);
+    yaw = Math.atan2(-(0 - camera.position.x), -(2 - camera.position.z)); pitch = -0.05;
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    $('hint').textContent = 'W A S D or arrows to move · drag to look · Shift to jog · click items to assess';
+  } else {
+    controls.enabled = true;
+    if (orbitSave) { camera.position.copy(orbitSave.p); controls.target.copy(orbitSave.t); }
+    controls.update();
+    $('hint').textContent = "Drag to turn · scroll or pinch to zoom · right-drag to pan · click anything you'd note on an assessment";
+  }
+  $('pad').hidden = m !== 'walk';
+  canvas.style.cursor = m === 'walk' ? 'grab' : '';
+}
+$('mOrbit').onclick = () => setMode('orbit');
+$('mWalk').onclick = () => setMode('walk');
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  keys[e.code] = true;
+  if (mode === 'walk' && /^Arrow/.test(e.code)) e.preventDefault();
+  if (e.code === 'Escape' && !$('pItem').hidden) closeItem();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+for (const b of $('pad').querySelectorAll('button')) {
+  const k = b.dataset.k, on = v => e => { padS[k] = v; if (v) e.preventDefault(); };
+  b.addEventListener('pointerdown', on(true)); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, on(false));
+}
+function walkStep(dt) {
+  let f = 0, s = 0, turn = 0;
+  if (keys.KeyW || keys.ArrowUp || padS.f) f += 1;
+  if (keys.KeyS || keys.ArrowDown || padS.b) f -= 1;
+  if (keys.KeyA) s -= 1; if (keys.KeyD) s += 1;
+  if (keys.ArrowLeft || padS.l) turn += 1; if (keys.ArrowRight || padS.r) turn -= 1;
+  yaw += turn * 1.7 * dt;
+  if (f || s) {
+    const sp = (keys.ShiftLeft || keys.ShiftRight) ? 6.5 : 3.2;
+    let dx = -Math.sin(yaw) * f + Math.cos(yaw) * s, dz = -Math.cos(yaw) * f - Math.sin(yaw) * s;
+    const l = Math.hypot(dx, dz); dx *= sp * dt / l; dz *= sp * dt / l;
+    const p = camera.position, ok = (x, z) => distHome(x, z) > 0.4 && sdBox(x, z, CAR) > 0.3 && sdBox(x, z, SHED) > 0.3 && Math.abs(x) < 75 && Math.abs(z - 2) < 75;
+    if (ok(p.x + dx, p.z + dz)) { p.x += dx; p.z += dz; } else if (ok(p.x + dx, p.z)) p.x += dx; else if (ok(p.x, p.z + dz)) p.z += dz;
+  }
+  camera.position.y = 1.7;
+  camera.rotation.set(pitch, yaw, 0, 'YXZ');
+}
+
+/* ---------- picking + hover ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const solids = pick.concat(occ);
+const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+function setRay(px, py) { const w = canvas.clientWidth, h = canvas.clientHeight; ndc.set(px / w * 2 - 1, -(py / h) * 2 + 1); ray.setFromCamera(ndc, camera); }
+function pickAt(px, py) {
+  setRay(px, py);
+  for (const h of ray.intersectObjects(solids, false)) { if (!shown(h.object)) continue; return h.object.userData.item || null; }
+  return null;
+}
+let hover = null, hard = false;
+function glow(id, on) { for (const m of byId[id].mats) m.emissive && m.emissive.setHex(on ? 0x6a3c10 : 0); }
+function setHover(id) {
+  if (hard) id = null;
+  if (id === hover) return;
+  if (hover) glow(hover, false);
+  hover = id;
+  if (hover) glow(hover, true);
+  canvas.style.cursor = hover ? 'pointer' : (mode === 'walk' ? 'grab' : '');
+}
+const ptr = { x: 0, y: 0, in: false, down: null, drag: false };
+const rel = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+canvas.addEventListener('pointermove', e => {
+  [ptr.x, ptr.y] = rel(e); ptr.in = e.pointerType === 'mouse' || e.pointerType === 'pen';
+  if (mode === 'walk' && ptr.drag) { yaw -= (e.clientX - ptr.lx) * 0.0045; pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - ptr.ly) * 0.0045)); ptr.lx = e.clientX; ptr.ly = e.clientY; }
+});
+canvas.addEventListener('pointerleave', () => { ptr.in = false; });
+canvas.addEventListener('pointerdown', e => {
+  ptr.down = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (mode === 'walk') { ptr.drag = true; ptr.lx = e.clientX; ptr.ly = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} }
+});
+canvas.addEventListener('pointerup', e => {
+  ptr.drag = false; const d = ptr.down; ptr.down = null;
+  if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 600) return;
+  const [x, y] = rel(e), id = pickAt(x, y);
+  if (id) openItem(id);
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- toggles ---------- */
+let zonesOn = false, distOn = false, afterOn = false, facil = false, finished = false, showMissed = false;
+function press(id, v) { $(id).setAttribute('aria-pressed', v); }
+$('tZones').onclick = () => { zonesOn = !zonesOn; zones.visible = zonesOn; press('tZones', zonesOn); };
+$('tDist').onclick = () => { distOn = !distOn; press('tDist', distOn); $('distBox').hidden = !distOn; };
+function setAfter(v) { afterOn = v; for (const it of ITEMS) it.fix(v); press('tAfter', v); const b = $('sAfter'); if (b) b.textContent = v ? 'Back to the yard as found' : "See the FireSmart'd yard"; }
+$('tAfter').onclick = () => setAfter(!afterOn);
+function afterAvail() { const t = $('tAfter'); t.disabled = !(finished || facil); t.title = t.disabled ? 'Available after you finish' : ''; if (t.disabled && afterOn) setAfter(false); }
+$('hard').onchange = e => { hard = e.target.checked; setHover(null); $('tip').hidden = true; };
+$('facil').onclick = () => { facil = !facil; press('facil', facil); refreshMarkers(); afterAvail(); };
+
+/* ---------- panel ---------- */
+const pHome = $('pHome'), pItem = $('pItem'), pSum = $('pSum'), panel = $('panel');
+const ans = {}, done = [];
+let cur = null, sel = { z: null, a: null };
+function show(el) { for (const p of [pHome, pItem, pSum]) p.hidden = p !== el; panel.scrollTop = 0; }
+function markerKind(id) {
+  const a = ans[id], it = byId[id];
+  if (a) return (a.z === it.zone && a.a === 0) ? 'ok' : 'part';
+  return (facil || showMissed) ? 'find' : null;
+}
+function refreshMarkers() { for (const it of ITEMS) setMarker(it.id, markerKind(it.id)); }
+function openItem(id) {
+  const it = byId[id], a = ans[id]; cur = id; sel = a ? { z: a.z, a: a.a } : { z: null, a: null };
+  pItem.innerHTML = `<button class="back" id="back">← Back to the yard</button>
+    <h2>${it.name}</h2><p>${it.see}</p>
+    <fieldset><legend>Which zone is it in?</legend>${ZN.map((z, i) => `<button class="opt" data-q="z" data-v="${i}"><span class="sw" style="background:${ZC[i]}"></span>${z}</button>`).join('')}</fieldset>
+    <fieldset><legend>What should the homeowner do?</legend>${it.order.map(i => `<button class="opt" data-q="a" data-v="${i}">${it.acts[i]}</button>`).join('')}</fieldset>
+    <button class="btn" id="check" disabled>Check my answer</button><div id="res" aria-live="polite"></div>`;
+  show(pItem);
+  $('back').onclick = closeItem;
+  for (const b of pItem.querySelectorAll('.opt')) b.onclick = () => { if (ans[cur]) return; sel[b.dataset.q] = +b.dataset.v; paint(); };
+  $('check').onclick = check;
+  paint(); if (a) result();
+}
+function closeItem() { cur = null; show(pHome); }
+function paint() {
+  const it = byId[cur], a = ans[cur];
+  for (const b of pItem.querySelectorAll('.opt')) {
+    const q = b.dataset.q, v = +b.dataset.v;
+    b.setAttribute('aria-pressed', sel[q] === v); b.classList.remove('right', 'wrong');
+    if (a) { b.disabled = true; const right = q === 'z' ? v === it.zone : v === 0; if (right) b.classList.add('right'); else if (sel[q] === v) b.classList.add('wrong'); }
+  }
+  const c = $('check'); c.disabled = sel.z == null || sel.a == null; c.hidden = !!a;
+}
+function check() {
+  ans[cur] = { z: sel.z, a: sel.a }; if (!done.includes(cur)) done.push(cur);
+  paint(); result(); setMarker(cur, markerKind(cur)); renderHome();
+}
+function result() {
+  const it = byId[cur], a = ans[cur], zOk = a.z === it.zone, aOk = a.a === 0;
+  const dist = it.at ? `Measured: about ${Math.max(0, distHome(it.at[0], it.at[1])).toFixed(1)} m from the house.` : it.note;
+  $('res').innerHTML = `<div class="res">
+    <p><b class="${zOk ? 'g' : 'w'}">${zOk ? 'Zone: right.' : 'Zone: not quite.'}</b> Correct zone: ${ZN[it.zone]}. ${dist}</p>
+    <p><b class="${aOk ? 'g' : 'w'}">${aOk ? 'Action: right.' : 'Action: not quite.'}</b> ${aOk ? '' : 'Best answer: ' + it.acts[0] + '.'}</p>
+    <p class="why">${it.why}</p>
+    <button class="btn ghost" id="back2">Back to the yard</button></div>`;
+  $('back2').onclick = closeItem;
+}
+function renderHome() {
+  $('foundN').textContent = done.length;
+  const ul = $('list');
+  ul.innerHTML = done.length ? done.map(id => {
+    const it = byId[id], a = ans[id], n = (a.z === it.zone) + (a.a === 0);
+    return `<li><button data-id="${id}"><span>${it.name}</span><span class="tag t${n}">${n === 2 ? 'Both right' : n === 1 ? '1 of 2 right' : 'Review'}</span></button></li>`;
+  }).join('') : '<li class="empty">Nothing yet. Start with what is right up against the house.</li>';
+  for (const b of ul.querySelectorAll('button[data-id]')) b.onclick = () => openItem(b.dataset.id);
+}
+function finish() {
+  finished = true; afterAvail();
+  const rows = ITEMS.map(it => { const a = ans[it.id]; return { it, z: a ? a.z === it.zone : null, a: a ? a.a === 0 : null }; });
+  const zc = rows.filter(r => r.z).length, ac = rows.filter(r => r.a).length, miss = rows.filter(r => r.z === null).length, n = ITEMS.length;
+  const cell = v => v === null ? '<td class="nf">Not found</td>' : v ? '<td class="g">Right</td>' : '<td class="w">Wrong</td>';
+  pSum.innerHTML = `<h2>Your assessment</h2>
+    <p>${miss ? `You missed ${miss} item${miss > 1 ? 's' : ''}. Show where they are, or go back and keep looking.` : 'You found every item.'}</p>
+    <div class="figs"><div><b>${zc}/${n}</b>zones right</div><div><b>${ac}/${n}</b>actions right</div><div><b>${miss}</b>not found</div></div>
+    <div class="row">${miss ? '<button class="btn" id="sMiss">Show missed items</button>' : ''}<button class="btn${miss ? ' ghost' : ''}" id="sAfter">${afterOn ? 'Back to the yard as found' : "See the FireSmart'd yard"}</button></div>
+    <table><thead><tr><th>Item</th><th>Zone</th><th>Action</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r.it.name}</td>${cell(r.z)}${cell(r.a)}</tr>`).join('')}</tbody></table>
+    <label class="fld">Your name, for the facilitator<input id="sName" autocomplete="name"></label>
+    <div class="row"><button class="btn" id="sCopy">Copy my results</button><button class="btn ghost" id="sBack">Back to the yard</button><button class="btn ghost" id="sReset">Start over</button></div>
+    <p id="sMsg" class="small" aria-live="polite"></p><textarea id="sTxt" hidden readonly></textarea>`;
+  show(pSum);
+  if ($('sMiss')) $('sMiss').onclick = () => { showMissed = true; refreshMarkers(); closeItem(); };
+  $('sAfter').onclick = () => setAfter(!afterOn);
+  $('sBack').onclick = closeItem;
+  $('sReset').onclick = reset;
+  $('sCopy').onclick = () => {
+    const nm = $('sName').value.trim() || '(no name)';
+    const txt = [`Practice yard 1 results: ${nm}`, `Zones right: ${zc} of ${n}`, `Actions right: ${ac} of ${n}`, `Not found: ${miss}`, '']
+      .concat(rows.map(r => `${r.it.name}: ${r.z === null ? 'not found' : `zone ${r.z ? 'right' : 'wrong'}, action ${r.a ? 'right' : 'wrong'}`}`)).join('\n');
+    const fall = () => { const t = $('sTxt'); t.value = txt; t.hidden = false; t.focus(); t.select(); $('sMsg').textContent = 'Copy the text below and paste it into the course chat.'; };
+    try { navigator.clipboard.writeText(txt).then(() => { $('sMsg').textContent = 'Copied. Paste it into the course chat.'; }, fall); } catch (_) { fall(); }
+  };
+}
+function reset() {
+  for (const k in ans) delete ans[k]; done.length = 0;
+  finished = false; showMissed = false; facil = false; press('facil', false);
+  setAfter(false); afterAvail(); refreshMarkers(); renderHome(); closeItem();
+}
+$('finish').onclick = finish;
+renderHome();
+
+/* ---------- resize + loop ---------- */
+const ro = new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); });
+ro.observe(stage);
+const clock = new THREE.Clock(), gp = new THREE.Vector3(), ground = new THREE.Plane(UP, 0);
+const tip = $('tip'), distBox = $('distBox');
+let lastDist = '', ready = false;
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  if (mode === 'walk') walkStep(dt); else controls.update();
+  const over = ptr.in && !ptr.drag ? pickAt(ptr.x, ptr.y) : null;
+  setHover(over);
+  if (hover && !hard) { tip.hidden = false; tip.textContent = ans[hover] ? 'Assessed: click to review' : 'Click to assess'; tip.style.transform = `translate(${ptr.x + 14}px,${ptr.y + 16}px)`; } else tip.hidden = true;
+  if (distOn) {
+    let txt;
+    if (mode === 'walk') txt = `You are ${Math.max(0, distHome(camera.position.x, camera.position.z)).toFixed(1)} m from the house`;
+    else if (ptr.in) { setRay(ptr.x, ptr.y); if (ray.ray.intersectPlane(ground, gp)) { const h = distHome(gp.x, gp.z); txt = h < 0 ? 'Pointer is on the house' : `Pointer: ${h.toFixed(1)} m from the house`; } else txt = 'Point at the ground to measure'; }
+    else txt = 'Point at the ground to measure';
+    if (txt !== lastDist) { distBox.textContent = txt; lastDist = txt; }
+  }
+  const pulse = 1.05 + 0.15 * Math.sin(t * 4);
+  for (const id in markers) { const s = markers[id]; const k = s.userData.kind === 'find' ? pulse : 1; s.scale.set(1.15 * k, 1.15 * k, 1); }
+  renderer.render(scene, camera);
+  if (!ready) { ready = true; window.yardReady = true; $('load').hidden = true; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.yard = { openItem, setMode, setAfter, finish, camera, controls, ITEMS, distHome, zones: () => $('tZones').click() };
+</script>
+</body>
+</html>
